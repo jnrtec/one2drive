@@ -53,7 +53,6 @@ jobs:
           go build -trimpath -ldflags $ldflags -o release-win/One2Drive.exe .
           go run . -export-icon release-win/One2Drive.ico
           Copy-Item -Force README.md release-win/
-          Copy-Item -Force "Instalar Atalho.ps1" release-win/
 
       - name: Package Windows x64 ZIP
         shell: pwsh

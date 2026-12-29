@@ -43,7 +43,15 @@ func (u *windowUI) draw(gtx layout.Context) layout.Dimensions {
 			return material.List(u.theme, &u.mainList).Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 				return layout.Inset{Top: unit.Dp(28), Bottom: unit.Dp(32), Left: unit.Dp(32), Right: unit.Dp(32)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return centeredMaxWidth(gtx, unit.Dp(1040), func(gtx layout.Context) layout.Dimensions {
-						children := make([]layout.FlexChild, 0, 3)
+						children := make([]layout.FlexChild, 0, 5)
+						if u.hasMissingRequiredDeps(view) {
+							children = append(children,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return u.missingDepsBanner(gtx, view)
+								}),
+								layout.Rigid(layout.Spacer{Height: unit.Dp(16)}.Layout),
+							)
+						}
 						if view.message != "" {
 							children = append(children,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -2010,35 +2018,9 @@ func (u *windowUI) settingsPage(gtx layout.Context, view uiState) layout.Dimensi
 			})
 		}),
 		layout.Rigid(layout.Spacer{Height: unit.Dp(16)}.Layout),
-		// Engine & Storage
+		// Dependencies & Engine
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return u.card(gtx, func(gtx layout.Context) layout.Dimensions {
-				ver := "Não instalado"
-				if view.engineStatus.Available {
-					ver = view.engineStatus.Version
-				}
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(u.sectionHeaderWithIcon(icoZap, u.pal.successSoft, u.pal.success, "Motor & Dados locais", "Versão atual: "+ver)),
-					layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
-					layout.Rigid(u.captionText("Binário: "+view.engineStatus.BinaryPath, u.pal.textMuted)),
-					layout.Rigid(layout.Spacer{Height: unit.Dp(4)}.Layout),
-					layout.Rigid(u.captionText("Pasta de dados: "+view.engineStatus.DataDir, u.pal.textMuted)),
-					layout.Rigid(layout.Spacer{Height: unit.Dp(14)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return u.secondaryBtnIcon(gtx, &u.openDataDirBtn, icoFolder, "Abrir pasta de dados", view.engineStatus.DataDir != "", func() {
-									u.openURL(view.engineStatus.DataDir)
-								})
-							}),
-							layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return u.softBtnIcon(gtx, &u.installEngine, icoDownload, "Instalar / Atualizar motor", !view.busy, u.doInstallEngine)
-							}),
-						)
-					}),
-				)
-			})
+			return u.dependenciesCard(gtx, view)
 		}),
 		layout.Rigid(layout.Spacer{Height: unit.Dp(16)}.Layout),
 		// Google Cloud credentials
@@ -2117,6 +2099,215 @@ func (u *windowUI) settingsPage(gtx layout.Context, view uiState) layout.Dimensi
 			})
 		}),
 	)
+}
+
+func (u *windowUI) hasMissingRequiredDeps(view uiState) bool {
+	for _, d := range view.dependencies {
+		if d.Required && !d.Installed {
+			return true
+		}
+	}
+	return false
+}
+
+func (u *windowUI) missingDepsBanner(gtx layout.Context, view uiState) layout.Dimensions {
+	var missingNames []string
+	var hints []string
+	canAutoInstall := false
+	for _, d := range view.dependencies {
+		if d.Required && !d.Installed {
+			missingNames = append(missingNames, d.Name)
+			if d.CanInstall {
+				canAutoInstall = true
+			}
+			if d.Hint != "" {
+				hints = append(hints, d.Hint)
+			}
+		}
+	}
+	title := "Dependência obrigatória ausente"
+	if len(missingNames) > 0 {
+		title += ": " + strings.Join(missingNames, ", ")
+	}
+	desc := "Instale em 1 clique para liberar login nas nuvens e migrações em RAM."
+	if len(hints) > 0 {
+		desc = strings.Join(hints, " ")
+	}
+	return roundedPanel(gtx, u.pal.warnSoft, fgWithAlpha(u.pal.warn, 0x70), unit.Dp(12), 1.5, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Left: unit.Dp(16), Right: unit.Dp(16), Top: unit.Dp(12), Bottom: unit.Dp(12)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			children := []layout.FlexChild{
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return iconTile(gtx, icoDownload, unit.Dp(34), unit.Dp(17), fgWithAlpha(u.pal.warn, 0x30), u.pal.warn)
+				}),
+				layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout),
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(u.labelText(title, u.pal.warn, unit.Sp(13.5), font.SemiBold)),
+						layout.Rigid(layout.Spacer{Height: unit.Dp(2)}.Layout),
+						layout.Rigid(u.captionText(desc, u.pal.textSec)),
+					)
+				}),
+			}
+			if canAutoInstall {
+				children = append(children,
+					layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return u.primaryBtnIcon(gtx, &u.installMissingDepsBtn, icoDownload, "Instalar dependências", !view.busy, func() {
+							u.doInstallDependency("rclone")
+						})
+					}),
+				)
+			}
+			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, children...)
+		})
+	})
+}
+
+func (u *windowUI) dependenciesCard(gtx layout.Context, view uiState) layout.Dimensions {
+	hasAutoMissing := false
+	for _, d := range view.dependencies {
+		if d.CanInstall && !d.Installed {
+			hasAutoMissing = true
+			break
+		}
+	}
+	return u.card(gtx, func(gtx layout.Context) layout.Dimensions {
+		headerActions := []layout.FlexChild{
+			layout.Flexed(1, u.sectionHeaderWithIcon(icoDownload, u.pal.successSoft, u.pal.success, "Dependências & Motor", "Verifique e instale os componentes usados pelo One2Drive.")),
+			layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return u.secondaryBtnIcon(gtx, &u.refreshDepsBtn, icoRefresh, "Verificar", !view.busy, func() {
+					u.runTask("Verificando dependências...", u.refreshStatus)
+				})
+			}),
+		}
+		if hasAutoMissing {
+			headerActions = append(headerActions,
+				layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return u.primaryBtnIcon(gtx, &u.installEngine, icoDownload, "Instalar faltantes", !view.busy, func() {
+						u.doInstallDependency("all")
+					})
+				}),
+			)
+		}
+
+		items := []layout.FlexChild{
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, headerActions...)
+			}),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(14)}.Layout),
+		}
+
+		for i, d := range view.dependencies {
+			dep := d
+			if i > 0 {
+				items = append(items, layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout))
+			}
+			items = append(items, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				statusBG, statusFG, statusIcon, statusTxt := u.pal.warnSoft, u.pal.warn, icoDownload, "Ausente"
+				if dep.Installed {
+					statusBG, statusFG, statusIcon, statusTxt = u.pal.successSoft, u.pal.success, icoCheck, "Instalada"
+				} else if !dep.Required {
+					statusBG, statusFG, statusIcon, statusTxt = u.pal.surface, u.pal.textMuted, icoFolder, "Opcional"
+				}
+				reqTxt := "Opcional"
+				if dep.Required {
+					reqTxt = "Obrigatória"
+				}
+				detail := dep.Description
+				if dep.Version != "" && dep.Path != "" {
+					detail += " · " + dep.Version + " (" + dep.Path + ")"
+				} else if dep.Path != "" {
+					detail += " · " + dep.Path
+				}
+				if !dep.Installed && dep.Hint != "" {
+					detail += " · " + dep.Hint
+				}
+				clk := u.clickable(u.depClicks, dep.ID)
+
+				return u.insetPanel(gtx, func(gtx layout.Context) layout.Dimensions {
+					row := []layout.FlexChild{
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+										layout.Rigid(u.labelText(dep.Name, u.pal.text, unit.Sp(13.5), font.SemiBold)),
+										layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return u.pillWithIcon(gtx, statusBG, statusFG, statusIcon, statusTxt)
+										}),
+										layout.Rigid(layout.Spacer{Width: unit.Dp(6)}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return u.pill(gtx, u.pal.surface, u.pal.textMuted, reqTxt)
+										}),
+									)
+								}),
+								layout.Rigid(layout.Spacer{Height: unit.Dp(3)}.Layout),
+								layout.Rigid(u.captionText(detail, u.pal.textMuted)),
+							)
+						}),
+					}
+					if dep.CanInstall {
+						label := dep.ActionLabel
+						if label == "" {
+							label = "Instalar agora"
+							if dep.Installed {
+								label = "Atualizar"
+							}
+						}
+						row = append(row, layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout))
+						if dep.Installed {
+							row = append(row, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return u.softBtnIcon(gtx, clk, icoDownload, label, !view.busy, func() {
+									u.doInstallDependency(dep.ID)
+								})
+							}))
+						} else {
+							row = append(row, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return u.primaryBtnIcon(gtx, clk, icoDownload, label, !view.busy, func() {
+									u.doInstallDependency(dep.ID)
+								})
+							}))
+						}
+					} else if !dep.Installed && dep.ActionURL != "" {
+						label := dep.ActionLabel
+						if label == "" {
+							label = "Baixar oficial"
+						}
+						row = append(row,
+							layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return u.secondaryBtnIcon(gtx, clk, icoExternal, label, true, func() {
+									u.openURL(dep.ActionURL)
+								})
+							}),
+						)
+					}
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, row...)
+				})
+			}))
+		}
+
+		items = append(items,
+			layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
+			layout.Rigid(u.hDivider),
+			layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, u.captionText("Pasta de dados: "+view.engineStatus.DataDir, u.pal.textMuted)),
+					layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return u.secondaryBtnIcon(gtx, &u.openDataDirBtn, icoFolder, "Abrir pasta de dados", view.engineStatus.DataDir != "", func() {
+							u.openURL(view.engineStatus.DataDir)
+						})
+					}),
+				)
+			}),
+		)
+
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, items...)
+	})
 }
 
 func pathOrRoot(p string) string {

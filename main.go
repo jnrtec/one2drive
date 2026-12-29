@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -19,6 +20,7 @@ func run(args []string, output io.Writer) int {
 	flags := flag.NewFlagSet("one2drive", flag.ContinueOnError)
 	flags.SetOutput(output)
 	showVersion := flags.Bool("version", false, "exibe a versao")
+	installDeps := flags.Bool("install-deps", false, "baixa e instala dependencias obrigatorias (rclone)")
 	importGoogleJSON := flags.String("import-google-json", "", "importa credenciais OAuth do Google Cloud (.json)")
 	exportIcon := flags.String("export-icon", "", "exporta o icone oficial (.ico) para o caminho informado")
 	if err := flags.Parse(args); err != nil {
@@ -51,6 +53,30 @@ func run(args []string, output io.Writer) int {
 			return 1
 		}
 		fmt.Fprintln(output, "Credencial Google salva: "+preview)
+		return 0
+	}
+	if *installDeps {
+		dataDir, err := app.DefaultDataDir()
+		if err != nil {
+			fmt.Fprintln(output, "Nao foi possivel encontrar a pasta de configuracao:", err)
+			return 1
+		}
+		fmt.Fprintln(output, "Verificando e instalando dependencias...")
+		deps, err := engine.New(dataDir).InstallDependency(context.Background(), "rclone")
+		for _, d := range deps {
+			status := "ausente"
+			if d.Installed {
+				status = "ok"
+				if d.Version != "" {
+					status = d.Version
+				}
+			}
+			fmt.Fprintf(output, "- %s: %s\n", d.Name, status)
+		}
+		if err != nil {
+			fmt.Fprintln(output, "Falha ao instalar dependencias:", err)
+			return 1
+		}
 		return 0
 	}
 	if *showVersion {

@@ -15,7 +15,7 @@ func TestRun(t *testing.T) {
 	}{
 		{name: "version", args: []string{"-version"}, want: "One2Drive " + version},
 		{name: "default", want: "A janela nativa inicia ao abrir o executavel sem argumentos."},
-		{name: "help", args: []string{"-help"}, want: "-version"},
+		{name: "help", args: []string{"-help"}, want: "-install-deps"},
 		{name: "invalid", args: []string{"--unknown"}, want: "flag provided but not defined", code: 2},
 		{name: "unexpected argument", args: []string{"file"}, want: "Argumentos nao reconhecidos.", code: 2},
 	}

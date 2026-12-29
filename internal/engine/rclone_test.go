@@ -898,3 +898,34 @@ func TestPreviewWithProgressReportsLiveStats(t *testing.T) {
 		t.Fatalf("unexpected last progress update: %#v", last)
 	}
 }
+
+func TestCheckDependenciesReportsMissingAndInstalledRclone(t *testing.T) {
+	// Missing rclone
+	engMissing := NewWithRunner(t.TempDir(), "", &fakeRunner{})
+	deps := engMissing.CheckDependencies(context.Background())
+	if len(deps) < 3 {
+		t.Fatalf("expected at least 3 dependencies, got %d", len(deps))
+	}
+	if deps[0].ID != "rclone" || !deps[0].Required || !deps[0].CanInstall || deps[0].Installed {
+		t.Fatalf("unexpected missing rclone dep: %#v", deps[0])
+	}
+
+	// Installed rclone
+	runner := &fakeRunner{
+		runFn: func(ctx context.Context, bin string, args ...string) ([]byte, []byte, error) {
+			return []byte("rclone v1.76.1\n"), nil, nil
+		},
+	}
+	engOK := NewWithRunner(t.TempDir(), "rclone", runner)
+	depsOK := engOK.CheckDependencies(context.Background())
+	if depsOK[0].ID != "rclone" || !depsOK[0].Installed || depsOK[0].Version != "rclone v1.76.1" {
+		t.Fatalf("unexpected installed rclone dep: %#v", depsOK[0])
+	}
+}
+
+func TestInstallDependencyRejectsUnsupportedID(t *testing.T) {
+	eng := NewWithRunner(t.TempDir(), "", &fakeRunner{})
+	if _, err := eng.InstallDependency(context.Background(), "browser"); err == nil {
+		t.Fatal("expected error for non-auto-installable dependency")
+	}
+}

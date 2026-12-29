@@ -28,8 +28,9 @@ import (
 )
 
 type statusResponse struct {
-	Engine              engine.EngineStatus    `json:"engine"`
-	Accounts            []engine.Account       `json:"accounts"`
+	Engine              engine.EngineStatus       `json:"engine"`
+	Dependencies        []engine.DependencyStatus `json:"dependencies"`
+	Accounts            []engine.Account          `json:"accounts"`
 	DetectedDrives      []engine.DetectedDrive `json:"detectedDrives"`
 	HasGoogleCreds      bool                   `json:"hasGoogleCreds"`
 	GoogleClientPreview string                 `json:"googleClientPreview"`
@@ -46,6 +47,7 @@ type folderResponse struct {
 
 type uiState struct {
 	engineStatus        engine.EngineStatus
+	dependencies        []engine.DependencyStatus
 	accounts            []engine.Account
 	detectedDrives      []engine.DetectedDrive
 	hasGoogleCreds      bool
@@ -170,12 +172,14 @@ type windowUI struct {
 	segHistFailed widget.Clickable
 
 	// Settings controls
-	segThemeDark        widget.Clickable
-	segThemeLight       widget.Clickable
-	openDataDirBtn      widget.Clickable
-	clearHistBtn        widget.Clickable
-	confirmClearHistBtn widget.Clickable
-	cancelClearHistBtn  widget.Clickable
+	segThemeDark          widget.Clickable
+	segThemeLight         widget.Clickable
+	openDataDirBtn        widget.Clickable
+	installMissingDepsBtn widget.Clickable
+	refreshDepsBtn        widget.Clickable
+	clearHistBtn          widget.Clickable
+	confirmClearHistBtn   widget.Clickable
+	cancelClearHistBtn    widget.Clickable
 
 	// Per-item stable clickables
 	clickMu          sync.Mutex
@@ -186,6 +190,7 @@ type windowUI struct {
 	historyClicks    map[string]*widget.Clickable
 	sourceCardClicks map[string]*widget.Clickable
 	destCardClicks   map[string]*widget.Clickable
+	depClicks        map[string]*widget.Clickable
 
 	// Scroll containers
 	mainList    widget.List
@@ -221,6 +226,7 @@ func Start(dataDir string) (func(), error) {
 		historyClicks:    make(map[string]*widget.Clickable),
 		sourceCardClicks: make(map[string]*widget.Clickable),
 		destCardClicks:   make(map[string]*widget.Clickable),
+		depClicks:        make(map[string]*widget.Clickable),
 		state:            uiState{themeName: "dark"},
 		appliedTheme:   "dark",
 	}
@@ -332,14 +338,27 @@ func (u *windowUI) doSetTheme(themeName string) {
 }
 
 func (u *windowUI) doInstallEngine() {
-	u.runTask("Baixando e instalando o motor oficial...", func() error {
-		var status engine.EngineStatus
-		if err := u.doJSON(http.MethodPost, "/api/engine/install", map[string]any{}, &status); err != nil {
+	u.doInstallDependency("rclone")
+}
+
+func (u *windowUI) doInstallDependency(id string) {
+	if id == "" {
+		id = "rclone"
+	}
+	u.runTask("Baixando e instalando dependência oficial ("+id+")...", func() error {
+		var resp struct {
+			Dependencies []engine.DependencyStatus `json:"dependencies"`
+			Engine       engine.EngineStatus       `json:"engine"`
+		}
+		if err := u.doJSON(http.MethodPost, "/api/deps/install", map[string]string{"id": id}, &resp); err != nil {
 			return err
 		}
 		u.setState(func(s *uiState) {
-			s.engineStatus = status
-			s.message = "Motor instalado com sucesso!"
+			s.engineStatus = resp.Engine
+			if resp.Dependencies != nil {
+				s.dependencies = resp.Dependencies
+			}
+			s.message = "Dependência instalada com sucesso!"
 			s.messageIsError = false
 		})
 		return u.refreshStatus()
@@ -808,6 +827,7 @@ func (u *windowUI) refreshStatus() error {
 	}
 	u.setState(func(s *uiState) {
 		s.engineStatus = res.Engine
+		s.dependencies = res.Dependencies
 		s.accounts = res.Accounts
 		s.detectedDrives = res.DetectedDrives
 		s.hasGoogleCreds = res.HasGoogleCreds

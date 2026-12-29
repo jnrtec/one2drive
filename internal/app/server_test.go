@@ -20,6 +20,7 @@ type fakeBackend struct {
 	startedCh        chan struct{}
 	previewStartedCh chan struct{}
 	hasGoogleCreds   bool
+	rcloneInstalled  bool
 	detected       []engine.DetectedDrive
 	paused         bool
 	prefs          engine.Preferences
@@ -30,7 +31,21 @@ func (f *fakeBackend) Status(context.Context) engine.EngineStatus {
 }
 
 func (f *fakeBackend) Install(context.Context) (engine.EngineStatus, error) {
+	f.rcloneInstalled = true
 	return engine.EngineStatus{Available: true, Version: "rclone v1.76.1"}, nil
+}
+
+func (f *fakeBackend) CheckDependencies(context.Context) []engine.DependencyStatus {
+	return []engine.DependencyStatus{
+		{ID: "rclone", Name: "Motor de streaming (rclone)", Required: true, Installed: f.rcloneInstalled, CanInstall: true, Version: "rclone v1.76.1"},
+	}
+}
+
+func (f *fakeBackend) InstallDependency(_ context.Context, id string) ([]engine.DependencyStatus, error) {
+	if id == "" || id == "rclone" || id == "all" {
+		f.rcloneInstalled = true
+	}
+	return f.CheckDependencies(context.Background()), nil
 }
 
 func (f *fakeBackend) Connect(_ context.Context, provider, _, _ string) (engine.Account, error) {
@@ -440,5 +455,36 @@ func TestPreviewProgressAndCancelEndpoint(t *testing.T) {
 	}
 	if payload.PreviewProgress.Active {
 		t.Fatalf("expected previewProgress cleared after cancel, got %#v", payload.PreviewProgress)
+	}
+}
+
+func TestDependenciesStatusAndInstallEndpoint(t *testing.T) {
+	fb := &fakeBackend{}
+	srv := NewWithBackend(fb)
+	srv.token = "tok"
+	h := srv.Handler()
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, makeReq(http.MethodGet, "http://local.test/api/status", "", "tok"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d", rec.Code)
+	}
+	var payload struct {
+		Dependencies []engine.DependencyStatus `json:"dependencies"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if len(payload.Dependencies) != 1 || payload.Dependencies[0].Installed {
+		t.Fatalf("expected missing rclone dep initially, got %#v", payload.Dependencies)
+	}
+
+	inst := httptest.NewRecorder()
+	h.ServeHTTP(inst, makeReq(http.MethodPost, "http://local.test/api/deps/install", `{"id":"rclone"}`, "tok"))
+	if inst.Code != http.StatusOK {
+		t.Fatalf("install dep status=%d body=%s", inst.Code, inst.Body.String())
+	}
+	if !fb.rcloneInstalled {
+		t.Fatal("expected rcloneInstalled=true after /api/deps/install")
 	}
 }

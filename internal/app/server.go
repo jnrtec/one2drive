@@ -25,6 +25,8 @@ const tokenHeader = "X-One2Drive-Token"
 type Backend interface {
 	Status(ctx context.Context) engine.EngineStatus
 	Install(ctx context.Context) (engine.EngineStatus, error)
+	CheckDependencies(ctx context.Context) []engine.DependencyStatus
+	InstallDependency(ctx context.Context, id string) ([]engine.DependencyStatus, error)
 	Connect(ctx context.Context, provider, customClientID, customClientSecret string) (engine.Account, error)
 	AddLocalAccount(ctx context.Context, label, localPath string) (engine.Account, error)
 	DetectLocalDrives() []engine.DetectedDrive
@@ -216,6 +218,8 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleStatus(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/engine/install":
 		s.handleEngineInstall(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/api/deps/install":
+		s.handleInstallDependency(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/accounts/connect":
 		s.handleConnect(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/accounts/add-local":
@@ -259,6 +263,10 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	status := s.engine.Status(r.Context())
+	deps := s.engine.CheckDependencies(r.Context())
+	if deps == nil {
+		deps = []engine.DependencyStatus{}
+	}
 	accounts := []engine.Account{}
 	if list, err := s.engine.ListAccounts(r.Context()); err == nil && list != nil {
 		accounts = list
@@ -279,6 +287,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"engine":              status,
+		"dependencies":        deps,
 		"accounts":            accounts,
 		"detectedDrives":      detected,
 		"hasGoogleCreds":      s.engine.HasSavedGoogleCredentials(),
@@ -298,6 +307,27 @@ func (s *Server) handleEngineInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, status)
+}
+
+func (s *Server) handleInstallDependency(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID string `json:"id"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if body.ID == "" {
+		body.ID = "rclone"
+	}
+	deps, err := s.engine.InstallDependency(r.Context(), body.ID)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"dependencies": deps,
+		"engine":       s.engine.Status(r.Context()),
+	})
 }
 
 func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {

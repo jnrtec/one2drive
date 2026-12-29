@@ -27,6 +27,21 @@ type EngineStatus struct {
 	DataDir    string `json:"dataDir,omitempty"`
 }
 
+// DependencyStatus describes an external runtime dependency and its install state.
+type DependencyStatus struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Required    bool   `json:"required"`
+	Installed   bool   `json:"installed"`
+	CanInstall  bool   `json:"canInstall"`
+	Version     string `json:"version,omitempty"`
+	Path        string `json:"path,omitempty"`
+	ActionLabel string `json:"actionLabel,omitempty"`
+	ActionURL   string `json:"actionUrl,omitempty"`
+	Hint        string `json:"hint,omitempty"`
+}
+
 // Quota holds storage space metrics returned by a cloud provider.
 type Quota struct {
 	Total int64 `json:"total"`

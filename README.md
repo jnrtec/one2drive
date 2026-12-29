@@ -27,11 +27,7 @@ Baixe a versão mais recente na página de **Releases** do repositório no GitHu
 ### Windows x64
 
 1. Baixe `One2Drive-<versão>-windows-x64.zip` e extraia em uma pasta.
-2. Execute `One2Drive.exe` diretamente **ou**, para criar atalhos no **Menu Iniciar** e na **Área de Trabalho** com o ícone oficial:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\Instalar Atalho.ps1'
-```
+2. Execute `One2Drive.exe` diretamente (o ícone oficial acompanha o pacote como `One2Drive.ico`).
 
 ### Linux x64
 
@@ -51,12 +47,14 @@ chmod +x one2drive
 
 ## Como usar em 4 passos simples
 
-### Passo 1 — Garantir o motor de streaming (`rclone`)
+### Passo 1 — Instalar dependências automaticamente (`rclone`)
 
-Na primeira abertura, olhe o rodapé da barra lateral esquerda:
+O One2Drive verifica automaticamente as dependências ao abrir (em qualquer tela e em **Configurações → Dependências & Motor**):
 
-- Se aparecer o selo verde com a versão (ex.: `rclone v1.76.1`), o motor já está pronto.
-- Se aparecer **Instalar motor**, clique nele uma única vez. O One2Drive baixa o binário oficial do `rclone` automaticamente para a pasta de dados do app.
+- Se o motor `rclone` já estiver instalado, aparece o selo verde com a versão (ex.: `rclone v1.76.1`).
+- Se faltar alguma dependência obrigatória, um aviso aparece no topo da janela com o botão **Instalar dependências** — basta 1 clique para baixar e validar o `rclone` oficial na pasta de dados do app.
+- Em **Configurações → Dependências & Motor**, você também confere o status do navegador OAuth (`xdg-open` no Linux) e do **Google Drive para computador** (opcional), com botões para **Verificar**, **Instalar faltantes** ou **Atualizar**.
+- Pelo terminal, também é possível rodar `One2Drive -install-deps`.
 
 ### Passo 2 — Conectar o OneDrive
 
@@ -183,6 +181,7 @@ O executável aceita flags utilitárias quando chamado pelo terminal:
 | Comando | Função |
 | --- | --- |
 | `One2Drive -version` | Exibe a versão compilada. |
+| `One2Drive -install-deps` | Baixa e instala as dependências obrigatórias (`rclone`). |
 | `One2Drive -import-google-json <arquivo.json>` | Importa credenciais OAuth do Google Cloud sem abrir a janela. |
 | `One2Drive -export-icon <destino.ico>` | Exporta o ícone oficial `.ico` (256x256 e 32x32). |
 
