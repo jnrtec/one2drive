@@ -1,0 +1,10 @@
+/dist/
+*.exe
+*.ico
+*.zip
+*.tar.gz
+client_secret*.json
+rclone.conf
+state.json
+.DS_Store
+Thumbs.db
