@@ -1,37 +1,102 @@
-# One2Drive
+<div align="center">
 
-Aplicativo desktop nativo para migração bidirecional em streaming entre **OneDrive** e **Google Drive** (e pastas/drives virtuais locais) — sem encher o disco, com pausa real em memória e proteção total dos arquivos originais.
+# ☁️ One2Drive
 
-> Os arquivos **nunca** são apagados na origem nem no destino. Tudo é copiado em streaming direto em memória RAM via `rclone`.
+**Migração bidirecional inteligente em streaming entre OneDrive e Google Drive**  
+Interface desktop nativa · Streaming puro em RAM · Pausa real em memória · Originais sempre intactos
+
+<p>
+  <a href="https://github.com/jnrtec/one2drive/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/jnrtec/one2drive/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status" />
+  </a>
+  <a href="https://github.com/jnrtec/one2drive/releases">
+    <img src="https://img.shields.io/github/v/release/jnrtec/one2drive?include_prereleases&style=flat-square&logo=github&label=Release&color=2563EB" alt="Latest Release" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/jnrtec/one2drive?style=flat-square&color=10B981" alt="License" />
+  </a>
+  <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square&logo=windows11&logoColor=white" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux x64" />
+</p>
+
+<p>
+  <a href="#-download-e-execução-rápida">Download</a> ·
+  <a href="#-dependências-automáticas">Dependências</a> ·
+  <a href="#-como-conectar-suas-contas">Conectar Contas</a> ·
+  <a href="#-como-gerar-o-json-oauth-do-google-cloud">Gerar ID do Google</a> ·
+  <a href="#-como-migrar-passo-a-passo">Como Migrar</a> ·
+  <a href="#-compilar-do-código-fonte">Compilar</a> ·
+  <a href="#-solução-de-problemas-faq">FAQ</a>
+</p>
+
+</div>
 
 ---
 
-## Principais recursos
+> 🛡️ **Segurança total dos seus dados:** o One2Drive **nunca move e nunca apaga** arquivos na origem nem no destino. Toda transferência usa cópia incremental em streaming direto na memória RAM (`rclone`), sem gravar arquivos temporários gigantes no seu SSD/HD.
 
-| Recurso | Como ajuda você |
+---
+
+## 🧰 Tecnologias Utilizadas
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Go-1.24-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go 1.24" />
+  <img src="https://img.shields.io/badge/Gio_UI-v0.10.3-1E293B?style=for-the-badge&logo=opengl&logoColor=38BDF8" alt="Gio UI" />
+  <img src="https://img.shields.io/badge/rclone-RAM_Streaming-3D5AFE?style=for-the-badge&logo=rclone&logoColor=white" alt="rclone" />
+  <img src="https://img.shields.io/badge/Google_Drive-API_v3-4285F4?style=for-the-badge&logo=googledrive&logoColor=white" alt="Google Drive" />
+  <img src="https://img.shields.io/badge/Microsoft_OneDrive-Graph_API-0078D4?style=for-the-badge&logo=microsoftonedrive&logoColor=white" alt="OneDrive" />
+  <img src="https://img.shields.io/badge/Windows-10%2F11_x64-0078D4?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/Linux-Wayland_%2F_X11-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux x64" />
+  <img src="https://img.shields.io/badge/GitHub_Actions-CI%2FCD-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions" />
+</p>
+
+| Camada | Tecnologia | Papel no One2Drive |
+| --- | --- | --- |
+| **Linguagem & Runtime** | **Go 1.24** | Binário nativo único, leve e sem necessidade de runtime externo (`.NET`, JVM, Electron ou Node.js). |
+| **Interface Nativa** | **Gio UI (`gioui.org v0.10.3`)** | Renderização GPU fluida, ícones e logotipos vetoriais próprios, tema Escuro/Claro e animações a 30 fps. |
+| **Motor de Streaming** | **rclone** | Cópia incremental em RAM (`--buffer-size 16M`, `--checkers 16`, `--modify-window 2s`), baixado automaticamente dentro do app. |
+| **Nuvens & Local** | **Google Drive API / Microsoft Graph / Pastas Locais** | Suporte bidirecional entre nuvens e unidades virtuais montadas (ex.: `G:\Meu Drive` e `OneDrive Local`). |
+| **API Interna** | **HTTP Loopback (`127.0.0.1`)** | Comunicação isolada entre UI e motor, protegida por token de sessão aleatório a cada abertura. |
+| **Automação** | **GitHub Actions** | `ci.yml` (testes + build) e `release.yml` (empacotamento Windows x64, Linux x64 e `SHA256SUMS.txt`). |
+
+---
+
+## ✨ Principais Recursos
+
+| Recurso | O que faz na prática |
 | --- | --- |
-| **Streaming puro em RAM** | Buffer de `16M` em memória com 2, 4 ou 6 streams paralelos. Sem arquivos temporários gigantes no disco. |
-| **Originais sempre intactos** | Usa exclusivamente operação de cópia incremental (`--update` ou `--ignore-existing`), nunca move ou apaga. |
-| **Pausa e retomada real** | **Pausar** congela o processo vivo em RAM (`NtSuspendProcess` no Windows / `SIGSTOP` no Linux). **Retomar migração** continua do ponto exato sem re-varrer milhares de arquivos. |
+| **Streaming puro em RAM** | Transfere arquivos em `2`, `4` (padrão) ou `6` streams paralelos sem ocupar o disco com cache gigante. |
+| **Originais 100% intactos** | Usa exclusivamente cópia incremental (`--update` ou `--ignore-existing`). Nada é removido na origem ou destino. |
+| **Pausa e retomada real** | **Pausar** congela o processo vivo na memória (`NtSuspendProcess` no Windows / `SIGSTOP` no Linux). **Retomar migração** continua do ponto exato sem re-escanear tudo. |
+| **Prévia dinâmica ao vivo** | Barra animada, ponto pulsante, cronômetro, contadores (`Verificados`, `A copiar`, `Volume pendente`), arquivo atual e botão **Cancelar análise**. |
 | **Subpasta automática + anti-loop** | Salva em `onedrive_migracao`, `gdrive_migracao` ou `pc_migracao` e ignora automaticamente a subpasta inversa quando a origem é a raiz. |
-| **Prévia dinâmica com cancelamento** | Barra animada, ponto pulsante, cronômetro, contadores ao vivo (`Verificados`, `A copiar`, `Volume pendente`) e botão **Cancelar análise**. |
-| **Identidade visual completa** | Logotipos vetoriais oficiais, ícones monocromáticos, 5 telas (**Visão Geral**, **Migrar**, **Contas**, **Histórico**, **Configurações**) e tema **Escuro / Claro** sincronizado com o Windows. |
-| **Retomada pelo Histórico** | Filtre por `Todas`, `Concluídas`, `Pausadas` ou `Falhas` e retome em 1 clique. |
+| **Instalador de dependências** | Detecta automaticamente se o `rclone` (ou `xdg-open` no Linux) está ausente e permite instalar/atualizar em 1 clique. |
+| **Tema Escuro & Claro** | Visual de produto com barra de título nativa sincronizada no Windows 11 e ícone oficial PNG/ICO. |
+
+### As 5 telas do app
+
+- **Visão Geral:** KPIs reais (`Total migrado`, `Arquivos copiados`, `Contas prontas`, `Motor streaming`), atalho contextual de migração ou guia de início rápido, contas conectadas e atividade recente.
+- **Migrar:** pipeline visual **Origem ──► Inverter ──► Destino**, cards clicáveis com logotipos e cota de espaço, navegador de pastas integrado, prévia animada e progresso detalhado por stream.
+- **Contas:** conexão do OneDrive em 1 clique ou pasta local, Google Drive em **Nuvem Direta (JSON)** ou **Drive Virtual (Zero ID)** e gestão de espaço disponível.
+- **Histórico:** filtro segmentado (`Todas`, `Concluídas`, `Pausadas`, `Falhas`), mini logotipos de origem/destino e botão **Retomar / Repetir** em 1 clique.
+- **Configurações:** tema **Escuro / Claro**, card **Dependências & Motor**, importação/remoção de credencial Google Cloud, limpeza de histórico com confirmação em 2 cliques e detalhes do produto.
 
 ---
 
-## Download e instalação rápida
+## 📦 Download e Execução Rápida
 
-Baixe a versão mais recente na página de **Releases** do repositório no GitHub. Cada release inclui `SHA256SUMS.txt` para verificação de integridade.
+Baixe a versão mais recente na página oficial de **[Releases do One2Drive](https://github.com/jnrtec/one2drive/releases)**.  
+Cada release contém pacotes prontos para **Windows x64**, **Linux x64** e o arquivo **`SHA256SUMS.txt`** para verificar a integridade.
 
 ### Windows x64
 
-1. Baixe `One2Drive-<versão>-windows-x64.zip` e extraia em uma pasta.
-2. Execute `One2Drive.exe` diretamente (o ícone oficial acompanha o pacote como `One2Drive.ico`).
+1. Baixe `One2Drive-<versão>-windows-x64.zip`.
+2. Extraia o conteúdo em uma pasta da sua preferência.
+3. Abra **`One2Drive.exe`** (o ícone oficial acompanha o pacote como `One2Drive.ico`).
 
 ### Linux x64
 
-1. Baixe e extraia o pacote:
+1. Baixe e extraia o arquivo:
 
 ```sh
 tar -xzf One2Drive-<versão>-linux-x64.tar.gz
@@ -39,88 +104,144 @@ chmod +x one2drive
 ./one2drive
 ```
 
-2. Certifique-se de ter as bibliotecas gráficas de execução do Wayland ou X11 (e Vulkan/OpenGL) instaladas no sistema.
+2. Certifique-se de ter uma sessão **Wayland** ou **X11** ativa e o utilitário **`xdg-utils`** instalado (usado para abrir o login no navegador).
+3. *(Opcional)* Copie o modelo `one2drive.desktop` incluído no pacote para `~/.local/share/applications/` para exibir o app no menu do sistema.
 
-> O pacote inclui `one2drive.desktop` como modelo de atalho para o menu de aplicativos (`~/.local/share/applications/`).
+### Verificar integridade (SHA-256)
+
+```sh
+# Linux
+sha256sum -c SHA256SUMS.txt --ignore-missing
+```
+
+```powershell
+# Windows (PowerShell)
+Get-FileHash .\One2Drive-*-windows-x64.zip -Algorithm SHA256
+```
 
 ---
 
-## Como usar em 4 passos simples
+## 📥 Dependências Automáticas
 
-### Passo 1 — Instalar dependências automaticamente (`rclone`)
+Você **não** precisa instalar o `rclone` manualmente antes de abrir o app.
 
-O One2Drive verifica automaticamente as dependências ao abrir (em qualquer tela e em **Configurações → Dependências & Motor**):
+1. Ao iniciar, o One2Drive verifica automaticamente todas as dependências:
+   - **Motor de streaming (`rclone`)** — *obrigatória, instalação automática em 1 clique*.
+   - **Navegador padrão / launcher OAuth** — *obrigatória* (no Windows é nativo; no Linux verifica `xdg-open`).
+   - **Google Drive para computador** — *opcional* (link oficial para quem preferir o modo **Drive Virtual**).
+2. Se faltar alguma dependência obrigatória, um **aviso aparece no topo de qualquer tela** com o botão **Instalar dependências**.
+3. Você também pode gerenciar tudo em **Configurações → Dependências & Motor** (**Verificar**, **Instalar faltantes**, **Instalar agora / Atualizar**, **Baixar oficial**).
+4. Pelo terminal, também existe o comando direto:
 
-- Se o motor `rclone` já estiver instalado, aparece o selo verde com a versão (ex.: `rclone v1.76.1`).
-- Se faltar alguma dependência obrigatória, um aviso aparece no topo da janela com o botão **Instalar dependências** — basta 1 clique para baixar e validar o `rclone` oficial na pasta de dados do app.
-- Em **Configurações → Dependências & Motor**, você também confere o status do navegador OAuth (`xdg-open` no Linux) e do **Google Drive para computador** (opcional), com botões para **Verificar**, **Instalar faltantes** ou **Atualizar**.
-- Pelo terminal, também é possível rodar `One2Drive -install-deps`.
+```sh
+One2Drive -install-deps
+```
 
-### Passo 2 — Conectar o OneDrive
+---
 
-Vá na aba **Contas** e escolha uma das opções no card **Microsoft OneDrive**:
+## 🔗 Como Conectar suas Contas
 
-- **Conectar OneDrive (recomendado):** abre o navegador oficial da Microsoft para login em 1 clique, sem criar Client ID.
-- **OneDrive Local (alternativa):** se o OneDrive já estiver sincronizado no Windows, o app detecta a pasta automaticamente. Basta clicar em **Adicionar**.
+Vá na aba **Contas** na barra lateral esquerda.
 
-### Passo 3 — Conectar o Google Drive
+### Microsoft OneDrive
 
-No card **Google Drive** da aba **Contas**, escolha o modo mais prático:
+- **Modo Nuvem (1 clique — recomendado):** clique em **Conectar OneDrive**. O navegador oficial da Microsoft abre automaticamente; faça login e autorize. Não exige criar Client ID.
+- **Modo Local (alternativa):** se você já usa o OneDrive no Windows, o app detecta a pasta automaticamente. Basta clicar em **Adicionar** em **OneDrive Local**.
 
-- **Drive Virtual (Zero ID — mais rápido para começar):**
-  1. Instale o Google Drive para computador em modo **"Transmitir arquivos"** (cria uma unidade virtual, como `G:\Meu Drive`, sem ocupar o SSD).
-  2. Selecione a aba **Drive Virtual (Zero ID)** e clique em **Adicionar** (ou em **Procurar...**).
-- **Nuvem Direta (JSON próprio — 100% nuvem, sem Erro 403):**
-  1. Abra o [Google Cloud Console](https://console.cloud.google.com/apis/credentials), ative a **Google Drive API** e crie uma credencial **OAuth Client ID** do tipo **App para computador (Desktop)**.
-  2. Baixe o arquivo `client_secret_*.json`.
-  3. No One2Drive, clique em **Selecionar .json** (fica salvo localmente para sempre) e depois em **Conectar Google**.
+### Google Drive — escolha o modo ideal
 
-> **Por que o modo Nuvem Direta pede JSON?** O cliente OAuth público compartilhado do `rclone` costuma atingir limite de taxa do Google (`Erro 403: rate_limit_exceeded`). Usando seu próprio `.json` uma única vez ou o Drive Virtual, esse limite desaparece.
+| Modo | Precisa gerar ID no Google? | Como funciona | Quando usar |
+| --- | :---: | --- | --- |
+| **Drive Virtual (Zero ID)** | ❌ Não | Monta o Google Drive no PC em modo *"Transmitir arquivos"* (ex.: `G:\Meu Drive`) sem ocupar o SSD. | Quer começar rápido, sem configurar Google Cloud. |
+| **Nuvem Direta (JSON próprio)** | ✅ 1 única vez | Conecta direto na API do Google Drive com o seu próprio `client_secret_*.json` (salvo localmente para sempre). | Quer migração 100% nuvem-a-nuvem e sem limite de logins (`Erro 403`). |
 
-### Passo 4 — Analisar e migrar
+> **Por que não usar login compartilhado no Google?** O cliente OAuth público do `rclone` (`oauth@rclone.com`) frequentemente bate o limite global do Google (`Erro 403: rate_limit_exceeded`). Usar o **Drive Virtual** ou importar seu próprio `.json` uma única vez resolve isso definitivamente.
 
-1. Vá na aba **Migrar**.
-2. Confira o banner de direção (`Origem ──► Destino`) e clique em **Inverter** se quiser trocar o sentido.
-3. Escolha as contas e, se desejar, uma subpasta específica com **Escolher** (ou clique em **Raiz** para voltar ao topo).
-4. Escolha a estratégia:
-   - **Incremental inteligente (padrão):** pula arquivos iguais, copia novos e atualiza só os mais recentes.
+#### Conectando pelo Modo Drive Virtual (Zero ID)
+
+1. Instale o [Google Drive para computador](https://www.google.com/drive/download/).
+2. Nas preferências do Google Drive, deixe ativado **"Transmitir arquivos"** (isso cria uma unidade virtual como `G:\Meu Drive` sem baixar tudo para o disco).
+3. No One2Drive, vá em **Contas → Google Drive → Drive Virtual (Zero ID)**.
+4. Clique em **Adicionar** na unidade detectada (ou use **Procurar...** / digite o caminho manualmente).
+
+---
+
+## 🔑 Como Gerar o JSON OAuth do Google Cloud
+
+Faça isso **apenas uma vez** se quiser usar o modo **Nuvem Direta (JSON próprio)** no Google Drive. É gratuito e fica salvo só no seu computador.
+
+1. Acesse o [Google Cloud Console](https://console.cloud.google.com/).
+2. Crie um projeto novo (ou selecione um existente) — ex.: `One2Drive`.
+3. **Ative a API do Google Drive:**
+   - Vá em **APIs e serviços → Biblioteca**.
+   - Procure por **`Google Drive API`** e clique em **Ativar**.
+4. **Configure a Tela de permissão OAuth:**
+   - Vá em **APIs e serviços → Tela de permissão OAuth** (ou **Google Auth Platform → Público-alvo**).
+   - Escolha tipo de usuário **Externo**.
+   - Preencha **Nome do app** (ex.: `One2Drive`), **E-mail de suporte** e **E-mail do desenvolvedor**.
+   - Em **Usuários de teste (Test users)**, adicione o **seu próprio e-mail do Gmail** que será usado na migração. *(Passo essencial enquanto o app estiver em modo de teste!)*
+5. **Crie a credencial Desktop e baixe o `.json`:**
+   - Vá em **APIs e serviços → Credenciais → + Criar credenciais → ID do cliente OAuth**.
+   - Em **Tipo de aplicativo**, selecione **App para computador (Desktop app)**.
+   - Dê um nome (ex.: `One2Drive Desktop`) e clique em **Criar**.
+   - Clique em **Baixar JSON** para salvar o arquivo `client_secret_*.json`.
+6. **Importe no One2Drive:**
+   - No app, vá em **Contas → Google Drive → Nuvem Direta (JSON)** e clique em **Selecionar .json**.
+   - *(Opcional pelo terminal)*: `One2Drive -import-google-json /caminho/client_secret_*.json`
+   - Por fim, clique em **Conectar Google**, faça login no navegador, clique em **Continuar** no aviso de app não verificado (pois o app é seu) e **marque a caixa de permissão do Google Drive**.
+
+> ⚠️ **Importante:** nunca suba nem compartilhe seu arquivo `client_secret_*.json`. O One2Drive salva as credenciais apenas no diretório de dados local do seu usuário.
+
+---
+
+## 🚀 Como Migrar (Passo a Passo)
+
+1. Abra a aba **Migrar**.
+2. Confira o banner visual no topo: **`ORIGEM ──► Inverter ──► DESTINO FINAL`**.
+3. Clique nos cards das contas desejadas para definir **Origem** e **Destino**.
+4. *(Opcional)* Clique em **Escolher** para navegar e selecionar uma subpasta específica. Clique em **Raiz** para voltar a todos os arquivos.
+5. Escolha a **Estratégia de cópia**:
+   - **Incremental inteligente (padrão):** pula arquivos iguais, copia novos e atualiza apenas os mais recentes.
    - **Somente novos:** pula tudo que já existe no destino.
-5. Ajuste o número de **Streams em RAM** (`2`, `4` padrão ou `6`).
-6. Clique em **Analisar prévia** para conferir quantos arquivos e quantos bytes faltam (nenhum dado é copiado nessa etapa; dá para acompanhar os contadores ao vivo e cancelar se quiser).
-7. Clique em **Iniciar migração**.
-   - Use **Pausar** para congelar em memória sem perder o progresso e **Retomar migração** para continuar do ponto exato.
-   - Use **Parar** para encerrar de forma limpa e registrar no **Histórico**.
+6. Ajuste os **Streams em RAM** (`2`, `4` padrão ou `6`).
+7. Mantenha ativada a opção **Salvar em subpasta da origem** se quiser organização automática:
+
+| Origem | Subpasta criada no destino | Proteção anti-loop (quando origem é a Raiz) |
+| --- | --- | --- |
+| Google Drive | `/gdrive_migracao` | Ignora `/onedrive_migracao/**` na leitura |
+| OneDrive | `/onedrive_migracao` | Ignora `/gdrive_migracao/**` na leitura |
+| Pasta local / PC | `/pc_migracao` | Evita aninhamento duplicado |
+
+8. Clique em **Analisar prévia** (nenhum arquivo é copiado). Acompanhe a barra animada, os contadores ao vivo (`Verificados`, `A copiar`, `Volume pendente`) e cancele se precisar.
+9. Clique em **Iniciar migração**. Durante a transferência:
+   - **Pausar:** congela o `rclone` vivo em memória RAM.
+   - **Retomar migração:** continua do ponto exato sem re-varrer a pasta.
+   - **Parar:** encerra de forma limpa e registra no **Histórico**.
 
 ---
 
-## Subpasta automática e proteção anti-loop
+## 🏗️ Arquitetura & Segurança
 
-Quando a opção **Salvar em subpasta da origem** está ligada (padrão):
+```mermaid
+flowchart LR
+    UI["Gio Native UI (GPU)"] -->|"HTTP loopback 127.0.0.1 + Token"| API["API Interna (internal/app)"]
+    API --> ENG["Motor (internal/engine)"]
+    ENG -->|"RAM Streaming (--buffer-size 16M)"| RC["rclone"]
+    RC --> OD["Microsoft OneDrive"]
+    RC --> GD["Google Drive"]
+    RC --> LC["Drive Virtual / Pasta Local"]
+```
 
-| Origem | Pasta criada no destino |
-| --- | --- |
-| Google Drive | `/gdrive_migracao` |
-| OneDrive | `/onedrive_migracao` |
-| Pasta local / PC | `/pc_migracao` |
-
-Ao migrar da **raiz**, o One2Drive ignora automaticamente a subpasta da migração inversa (ex.: ao copiar do OneDrive para o Google Drive, ele ignora `/gdrive_migracao/**` dentro do OneDrive). Isso evita cópias circulares duplicadas.
-
-Se você já escolher um destino terminando com essa subpasta (ex.: `/Backups/onedrive_migracao`), o app não duplica o nome.
-
----
-
-## Segurança e privacidade
-
-- **Sem servidor externo e sem telemetria:** toda a interface desktop conversa apenas com uma API interna em loopback (`127.0.0.1`), protegida por token de sessão aleatório em cada execução.
-- **Credenciais ficam só na sua máquina:**
-  - Windows: `%APPDATA%\One2Drive\` (`state.json`, `rclone.conf`, `bin\rclone.exe`)
-  - Linux: `~/.config/One2Drive/` (`state.json`, `rclone.conf`, `bin/rclone`)
-- **Nunca compartilhe** seus arquivos `client_secret_*.json`, `rclone.conf` ou `state.json`. Eles já estão protegidos pelo `.gitignore`.
-- **Limpeza segura:** em **Configurações → Histórico de migrações**, você pode limpar o histórico com confirmação em 2 cliques sem apagar contas, credenciais ou preferências.
+- **Isolamento local:** a API interna escuta apenas em `127.0.0.1:0` (porta aleatória) e exige o cabeçalho `X-One2Drive-Token` com validação em tempo constante.
+- **Zero telemetria e zero nuvem própria:** nenhum dado ou credencial passa por servidores de terceiros.
+- **Onde os dados ficam salvos:**
+  - **Windows:** `%APPDATA%\One2Drive\` (`state.json`, `rclone.conf`, `bin\rclone.exe`)
+  - **Linux:** `~/.config/One2Drive/` (`state.json`, `rclone.conf`, `bin/rclone`)
+- **Arquivos sensíveis protegidos:** `.gitignore` já bloqueia `client_secret*.json`, `rclone.conf`, `state.json`, `dist/`, binários e pacotes de release.
 
 ---
 
-## Compilar do código-fonte
+## 🛠️ Compilar do Código-Fonte
 
 Requer **Go 1.24** ou posterior.
 
@@ -130,11 +251,11 @@ Requer **Go 1.24** ou posterior.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-O script executa `go test ./...` e gera `dist/One2Drive.exe` e `dist/One2Drive.ico`.
+Executa `go test ./...` e gera `dist/One2Drive.exe` (`CGO_ENABLED=0`, `-H=windowsgui`) e `dist/One2Drive.ico`.
 
 ### Linux x64
 
-Instale as dependências de desenvolvimento do [Gio](https://gioui.org/) (exemplo para Ubuntu/Debian):
+Instale as dependências de desenvolvimento do [Gio UI](https://gioui.org/) (exemplo para Ubuntu/Debian):
 
 ```sh
 sudo apt-get update
@@ -144,7 +265,7 @@ sudo apt-get install -y --no-install-recommends \
   libgles2-mesa-dev libegl1-mesa-dev libffi-dev libxcursor-dev libvulkan-dev
 ```
 
-Depois compile e teste:
+Depois teste e compile:
 
 ```sh
 go vet ./...
@@ -152,45 +273,80 @@ go test -count=1 ./...
 CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/one2drive .
 ```
 
-Ou use `./build.sh` para gerar os binários Linux e Windows juntos.
+> Para compilar Linux e Windows no mesmo script em ambiente Linux, use `./build.sh`.
+
+### CLI auxiliar
+
+| Comando | Função |
+| --- | --- |
+| `One2Drive -version` | Exibe a versão compilada. |
+| `One2Drive -install-deps` | Baixa e instala as dependências obrigatórias (`rclone`). |
+| `One2Drive -import-google-json <arquivo.json>` | Importa o `client_secret_*.json` do Google Cloud sem abrir a janela. |
+| `One2Drive -export-icon <destino.ico>` | Exporta o ícone oficial `.ico` (`256x256` e `32x32`). |
 
 ---
 
-## Como publicar uma Release no GitHub
+## 🚢 Releases Automáticas no GitHub
 
-O repositório já inclui dois workflows em `.github/workflows/`:
+O repositório inclui dois workflows em `.github/workflows/`:
 
-- **`ci.yml`:** roda `go vet`, `go test -count=1 ./...` e compila **Windows x64** e **Linux x64** a cada `push` ou `pull_request` em `main`/`master`.
-- **`release.yml`:** compila, empacota (`One2Drive-<tag>-windows-x64.zip` e `One2Drive-<tag>-linux-x64.tar.gz`), gera `SHA256SUMS.txt` e publica a Release automaticamente no GitHub.
+- **[`ci.yml`](.github/workflows/ci.yml):** roda `go vet`, `go test -count=1 ./...` e compila **Windows x64** e **Linux x64** em todo `push`/`pull_request` na branch `main`/`master`.
+- **[`release.yml`](.github/workflows/release.yml):** gera os pacotes `One2Drive-<tag>-windows-x64.zip`, `One2Drive-<tag>-linux-x64.tar.gz` e `SHA256SUMS.txt` e publica a Release automaticamente no GitHub.
 
-Para criar uma release por tag:
+Para publicar uma nova versão:
 
 ```sh
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Ou acione manualmente em **Actions → Release → Run workflow**, informando a tag desejada (ex.: `v1.0.0`).
+Ou execute manualmente em **Actions → Release → Run workflow**, informando a tag desejada (ex.: `v1.0.0`).
 
 ---
 
-## CLI auxiliar
+## ❓ Solução de Problemas (FAQ)
 
-O executável aceita flags utilitárias quando chamado pelo terminal:
+<details>
+<summary><strong>Erro 403 (<code>rate_limit_exceeded</code>) ao conectar o Google Drive</strong></summary>
 
-| Comando | Função |
-| --- | --- |
-| `One2Drive -version` | Exibe a versão compilada. |
-| `One2Drive -install-deps` | Baixa e instala as dependências obrigatórias (`rclone`). |
-| `One2Drive -import-google-json <arquivo.json>` | Importa credenciais OAuth do Google Cloud sem abrir a janela. |
-| `One2Drive -export-icon <destino.ico>` | Exporta o ícone oficial `.ico` (256x256 e 32x32). |
+O cliente OAuth público compartilhado do `rclone` atingiu limite de taxa no Google. Use a aba **Drive Virtual (Zero ID)** ou gere e importe seu próprio `client_secret_*.json` seguindo a seção [Como Gerar o JSON OAuth do Google Cloud](#-como-gerar-o-json-oauth-do-google-cloud).
+</details>
+
+<details>
+<summary><strong>Google mostra "Acesso bloqueado" ou "App não verificado"</strong></summary>
+
+Se você criou o projeto no Google Cloud Console em modo de teste, confirme se o seu e-mail do Gmail foi adicionado em **Usuários de teste (Test users)** na tela de permissão OAuth. Ao aparecer *"O Google não verificou este app"*, clique em **Avançado → Acessar (não seguro)** — trata-se do seu próprio aplicativo pessoal.
+</details>
+
+<details>
+<summary><strong>Erro <code>accessNotConfigured</code> ou permissão insuficiente no Google Drive</strong></summary>
+
+Ative a **Google Drive API** em **APIs e serviços → Biblioteca** no projeto do Google Cloud Console. Se for erro de permissão (`insufficientPermissions`), remova a conta no One2Drive, reconecte e **marque a caixa de acesso ao Google Drive** durante a autorização.
+</details>
+
+<details>
+<summary><strong>Erro <code>ObjectHandle is Invalid</code> no OneDrive</strong></summary>
+
+Limitação intermitente da Microsoft Graph API em alguns drives `b!...` ou no Cofre Pessoal. O One2Drive já exclui `/Personal Vault/**` e `/Cofre Pessoal/**` automaticamente nas transferências; se o erro ocorrer na conexão, use o botão **Adicionar** em **OneDrive Local** no card do OneDrive.
+</details>
+
+<details>
+<summary><strong>Porta <code>53682</code> ocupada durante o login OAuth</strong></summary>
+
+O One2Drive tenta finalizar processos `rclone authorize` órfãos automaticamente. Se outro programa estiver usando a porta `53682`, feche-o e tente conectar novamente.
+</details>
+
+<details>
+<summary><strong>No Linux, a janela não abre ou os seletores gráficos de pasta/arquivo não aparecem</strong></summary>
+
+- **Janela:** confirme que há sessão **Wayland** ou **X11** ativa e que as bibliotecas listadas em *Compilar do código-fonte → Linux x64* estão instaladas.
+- **Seletores nativos:** fora do Windows, cole o conteúdo do JSON ou digite o caminho da pasta diretamente nos campos.
+</details>
 
 ---
 
-## Solução de problemas comuns (FAQ)
+<div align="center">
 
-- **Erro 403 (`rate_limit_exceeded`) ao conectar o Google Drive:** não use login compartilhado; importe seu próprio `client_secret_*.json` (uma única vez) ou use a aba **Drive Virtual (Zero ID)**.
-- **`ObjectHandle is Invalid` no OneDrive:** limitação intermitente da Microsoft Graph API em alguns drives `b!...` ou no Cofre Pessoal. O app já ignora `/Personal Vault/**` e `/Cofre Pessoal/**` automaticamente; se persistir na conexão, clique em **Adicionar** no item **OneDrive Local** do card OneDrive.
-- **Porta `53682` ocupada no login OAuth:** o One2Drive tenta liberar processos `rclone authorize` órfãos automaticamente. Se outro aplicativo usar a porta `53682`, feche-o e tente conectar novamente.
-- **No Linux, a janela não abre:** confira se a sessão gráfica Wayland ou X11 está ativa e se as bibliotecas listadas em *Compilar do código-fonte → Linux x64* estão instaladas.
-- **No Linux, os seletores gráficos de arquivo/pasta não abrem:** é esperado fora do Windows; cole o JSON ou digite o caminho da pasta diretamente nos campos.
+Feito com Go, Gio UI e rclone · Licença [MIT](LICENSE) · [Reportar issue](https://github.com/jnrtec/one2drive/issues)
+
+</div>
